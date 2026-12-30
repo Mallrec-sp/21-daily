@@ -10,9 +10,9 @@
 | --- | --- | --- |
 | 启动 | 根目录的 `main.cpp` 通过 `QQmlApplicationEngine` 加载 `Daily21.Main` | 在应用入口组装依赖并创建首页 |
 | 界面 | `Main.qml` 显示应用标识和名称 | MVVM、页面导航、统一主题和公共组件 |
-| 构建 | CMake 3.21 起，Qt 6.5 起，依赖 Qt Quick | 显式启用 C++20，按模块限制编译依赖 |
+| 构建 | CMake 3.21 起，Qt Quick 和 Android 工具链版本见 [requirements.txt](../requirements.txt) | 显式启用 C++20，按模块限制编译依赖 |
 | 业务与存储 | 尚未实现 | 标准 C++ 业务规则、本地 SQLite 存储 |
-| 平台 | 已在 Linux 桌面启动 | 优先验证 Android，按需扩展到 iOS 和 Windows |
+| 平台 | 已在 Linux 桌面启动，可构建 Android ARM64 APK | 优先验证 Android 真机运行，按需扩展到 iOS 和 Windows |
 
 下文描述目标设计，按业务需求逐步落地。以每日打卡为例说明协作方式。目标天数、是否要求连续打卡、是否允许补签等规则仍需产品定义，避免把项目名中的 `21` 写死为业务常量。
 

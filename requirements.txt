@@ -1,0 +1,9 @@
+# Author: Mallrec
+# 21-daily 构建环境，由 scripts/setup.sh 和 CMake 读取。
+# 基础工具：Bash、CMake >= 3.21、Ninja、C++ 编译器。
+# 安装工具：aqtinstall（已验证 3.3.0）、Android SDK Command-line Tools。
+QT_VERSION=6.9.1
+JDK_MAJOR=17
+ANDROID_SDK_VERSION=35
+ANDROID_BUILD_TOOLS_VERSION=35.0.1
+ANDROID_NDK_VERSION=27.2.12479018

@@ -1,1 +1,76 @@
 # 日常习惯养成软件
+
+21-daily 使用 Qt Quick 和 C++ 开发，支持在 Linux x86_64 上编译桌面程序和 Android ARM64 安装包。
+
+## 编译
+
+在项目根目录执行以下命令。首次在新电脑上构建时，先完成[环境配置](#首次配置)。
+
+### Linux 桌面版
+
+```bash
+./scripts/build.sh           # 编译 Debug 版
+./build-debug/21-daily       # 启动 Debug 版
+```
+
+编译并运行 Release 版时，使用对应的输出目录。
+
+```bash
+./scripts/build.sh Release
+./build-release/21-daily
+```
+
+### Android APK
+
+```bash
+./scripts/setup.sh --check          # 检查环境，不下载依赖
+./scripts/build-android.sh          # 编译 Debug APK
+./scripts/build-android.sh Release  # 编译未签名的 Release APK
+```
+
+| 用途 | APK 路径 | 签名状态 |
+| --- | --- | --- |
+| 手机调试 | `build-android-debug/android-build/21-daily.apk` | 已使用调试签名，可安装测试 |
+| 正式发布 | `build-android-release/android-build/21-daily.apk` | 需自行签名后才能安装 |
+
+两个 APK 的文件名相同，请按目录区分。包名为 `com.mallrec.daily21`，目标架构为 `arm64-v8a`。首次打包时，Gradle 会联网下载依赖。
+
+两个平台的构建脚本都默认编译 Debug 版，重复运行会复用已有构建目录。可用 `JOBS` 限制并行编译任务数，例如 `JOBS=4 ./scripts/build-android.sh`。
+
+## 首次配置
+
+[requirements.txt](requirements.txt) 使用 `名称=版本` 格式，由构建脚本和 CMake 读取。请用 `./scripts/setup.sh` 安装清单中的 Qt 和 Android 组件，无需运行 `pip install -r`。
+
+| 组件 | 项目版本 | 准备方式 |
+| --- | --- | --- |
+| Qt 桌面及 Android ARM64 套件 | 6.9.1 | `setup.sh` 调用 `aqt` 安装 |
+| JDK | 17 | 自行安装 |
+| Android SDK Platform | 35 | `setup.sh` 调用 `sdkmanager` 安装 |
+| Android Build Tools | 35.0.1 | 同上 |
+| Android NDK | 27.2.12479018 | 同上 |
+
+### 准备基础工具
+
+在 Linux x86_64 上准备 Bash、CMake 3.21 或更高版本、Ninja、C++ 编译器和 Qt 桌面运行库。**如果只编译桌面版，并且已有对应版本的 Qt 桌面套件，可直接运行 `./scripts/build.sh`，无需安装 Android 工具链。**
+
+完整配置还需要 JDK 17 和 Android SDK Command-line Tools。确保 `java`、`javac` 和 `sdkmanager` 可用。缺少 Qt 套件时，先用 `pipx install aqtinstall` 安装 `aqt`。
+
+### 配置本机路径
+
+默认在 `~/Qt` 和 `~/Android/Sdk` 下查找工具链。使用其他路径时，可设置环境变量，或将以下示例按实际路径修改后写入 `~/.config/21-daily/android-env.sh`。安装脚本和 Android 构建脚本会自动读取该文件。
+
+```bash
+export JAVA_HOME="$HOME/jdk-17"
+export ANDROID_HOME="$HOME/Android/Sdk"
+```
+
+如需自定义 Qt 安装根目录，可在终端导出 `QT_INSTALL_DIR`。也可用 `QT_ROOT` 指定桌面套件、`QT_ANDROID_ROOT` 指定 Android ARM64 套件、`ANDROID_NDK_ROOT` 指定 NDK。自定义路径中的版本应与清单一致。
+
+### 安装并检查依赖
+
+```bash
+./scripts/setup.sh
+./scripts/setup.sh --check
+```
+
+安装脚本会跳过已有组件。首次安装 Android SDK 组件时，按提示阅读并确认许可协议。检查通过后，按上面的[编译步骤](#编译)选择目标平台。
