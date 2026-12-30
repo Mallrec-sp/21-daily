@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Author: Mallrec -->
+<!-- Based on resources/app-icon.svg. Center the 540-unit artwork in the adaptive icon safe area. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="900" android:viewportHeight="900">
+    <group android:translateX="180" android:translateY="180">
+        <group>
+            <clip-path android:fillType="evenOdd"
+                android:pathData="M0 0H540V540H0Z M315 410a86 86 0 1 0 172 0a86 86 0 1 0 -172 0Z" />
+            <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+                android:pathData="M116 123H147V139A36 36 0 0 0 219 139V123H316V139A36 36 0 0 0 388 139V123H410Q452 123 452 165V390Q452 432 410 432H116Q75 432 75 390V165Q75 123 116 123Z M164 84.5a19.5 19.5 0 0 1 39 0v52a19.5 19.5 0 0 1 -39 0Z M333 84.5a19.5 19.5 0 0 1 39 0v52a19.5 19.5 0 0 1 -39 0Z M136 370V339L200 282C210 273 217 266 217 253C217 241 209 233 195 233C182 233 173 241 170 255L133 253C136 220 158 200 196 200C232 200 255 219 255 250C255 275 243 288 221 307L189 335H256V370Z M266 237L318 203H358V370H319V248L286 270Z" />
+        </group>
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+            android:pathData="M328 410a73 73 0 1 0 146 0a73 73 0 1 0 -146 0Z M355 420a11 11 0 0 1 16 -16L390 423L431 381a11 11 0 0 1 16 16L398 447a11 11 0 0 1 -16 0Z" />
+    </group>
+</vector>

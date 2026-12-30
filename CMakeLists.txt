@@ -56,6 +56,7 @@ if(ANDROID)
     set_target_properties(21-daily PROPERTIES
         QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
         QT_ANDROID_PACKAGE_NAME "com.mallrec.daily21"
+        QT_ANDROID_APP_ICON "@mipmap/ic_launcher"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
         QT_ANDROID_COMPILE_SDK_VERSION "${DAILY_ANDROID_SDK_VERSION}"
         QT_ANDROID_TARGET_SDK_VERSION "${DAILY_ANDROID_SDK_VERSION}"
@@ -64,6 +65,11 @@ if(ANDROID)
 endif()
 
 if(NOT ANDROID)
+    qt_add_resources(21-daily "app_icon"
+        PREFIX "/icons"
+        BASE "resources"
+        FILES resources/app-icon.svg
+    )
     include(CTest)
     if(BUILD_TESTING)
         find_package(Qt6 REQUIRED COMPONENTS Test)

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Author: Mallrec -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 540 540" role="img" aria-label="21 日历">
+  <title>21 日历</title>
+  <defs>
+    <linearGradient id="pine" x2="0.85" y2="1">
+      <stop stop-color="#034923"/><stop offset="1" stop-color="#003B20"/>
+    </linearGradient>
+    <linearGradient id="lime" x2="0.12" y2="1">
+      <stop stop-color="#BCFA47"/><stop offset="1" stop-color="#AFFE3B"/>
+    </linearGradient>
+  </defs>
+  <rect width="540" height="540" rx="136" fill="url(#pine)"/>
+  <g id="calendar" fill="#FFF9EF">
+    <path d="M116 123H147V139A36 36 0 0 0 219 139V123H316V139A36 36 0 0 0 388 139V123H410Q452 123 452 165V390Q452 432 410 432H116Q75 432 75 390V165Q75 123 116 123Z"/>
+    <rect x="164" y="65" width="39" height="91" rx="19.5"/>
+    <rect x="333" y="65" width="39" height="91" rx="19.5"/>
+  </g>
+  <g id="day-21" fill="#004521">
+    <path d="M136 370V339L200 282C210 273 217 266 217 253C217 241 209 233 195 233C182 233 173 241 170 255L133 253C136 220 158 200 196 200C232 200 255 219 255 250C255 275 243 288 221 307L189 335H256V370Z"/>
+    <path d="M266 237L318 203H358V370H319V248L286 270Z"/>
+  </g>
+  <g id="check">
+    <circle cx="401" cy="410" r="73" fill="url(#lime)"/>
+    <path d="M363 412L390 439L439 389" stroke="#024423" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+</svg>

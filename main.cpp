@@ -4,6 +4,7 @@
 
 #include <QDir>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QStandardPaths>
 
@@ -11,6 +12,9 @@ int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationDisplayName(QStringLiteral("21-daily"));
+#ifndef Q_OS_ANDROID
+    QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/app-icon.svg")));
+#endif
 
     const auto data = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     HomeViewModel home([data](const daily::Request &request) {
