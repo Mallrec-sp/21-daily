@@ -85,19 +85,19 @@ QString HomeViewModel::dayLabel() const
     return isToday() ? tr("今日") : m_selected.toString(tr("M月d日"));
 }
 
-QVariantList HomeViewModel::days() const
+QVariantList HomeViewModel::calendarDays(bool expanded) const
 {
     QSet<QString> marks;
     for (const auto &day : m_snapshot.markedDays)
         marks.insert(QString::fromStdString(day));
     QVariantList result;
-    const auto first = gridStart(m_selected, m_expanded);
-    const int count = gridSize(m_selected, m_expanded);
+    const auto first = gridStart(m_selected, expanded);
+    const int count = gridSize(m_selected, expanded);
     for (int i = 0; i < count; ++i) {
         const auto day = first.addDays(i);
         result.append(QVariantMap{{"number", day.day()}, {"label", day.toString(Qt::ISODate)},
             {"selected", day == m_selected}, {"today", day == m_today},
-            {"outside", m_expanded && day.month() != m_selected.month()},
+            {"outside", expanded && day.month() != m_selected.month()},
             {"marked", marks.contains(day.toString(Qt::ISODate))}});
     }
     return result;
@@ -107,7 +107,7 @@ void HomeViewModel::selectDay(int index)
 {
     if (index < 0 || index >= gridSize(m_selected, m_expanded))
         return;
-    load(gridStart(m_selected, m_expanded).addDays(index), m_expanded);
+    load(gridStart(m_selected, m_expanded).addDays(index));
 }
 
 void HomeViewModel::shift(int direction)
@@ -115,17 +115,18 @@ void HomeViewModel::shift(int direction)
     if (direction != -1 && direction != 1)
         return;
     const auto next = m_expanded ? m_selected.addMonths(direction) : m_selected.addDays(7 * direction);
-    load(next, m_expanded);
+    load(next);
 }
 
 void HomeViewModel::toggleMonth()
 {
-    load(m_selected, !m_expanded);
+    m_expanded = !m_expanded;
+    emit changed();
 }
 
 void HomeViewModel::goToday()
 {
-    load(m_clock(), m_expanded);
+    load(m_clock());
 }
 
 void HomeViewModel::refresh()
@@ -134,7 +135,7 @@ void HomeViewModel::refresh()
         m_refreshPending = true;
         return;
     }
-    load(isToday() ? m_clock() : m_selected, m_expanded);
+    load(isToday() ? m_clock() : m_selected);
 }
 
 void HomeViewModel::createHabit(const QString &name, int icon)
@@ -143,7 +144,7 @@ void HomeViewModel::createHabit(const QString &name, int icon)
     request.action = daily::Request::Create;
     request.name = name.trimmed().toStdString();
     request.icon = icon;
-    load(m_selected, m_expanded, request);
+    load(m_selected, request);
 }
 
 void HomeViewModel::toggleHabit(int row)
@@ -154,7 +155,7 @@ void HomeViewModel::toggleHabit(int row)
     daily::Request request;
     request.action = habit.checked ? daily::Request::Undo : daily::Request::Check;
     request.id = habit.id;
-    load(m_selected, m_expanded, request);
+    load(m_selected, request);
 }
 
 void HomeViewModel::clearError()
@@ -178,20 +179,21 @@ void HomeViewModel::errorMessage(daily::Failure failure)
     emit errorChanged();
 }
 
-void HomeViewModel::load(QDate date, bool expanded, daily::Request request)
+void HomeViewModel::load(QDate date, daily::Request request)
 {
     const auto today = m_clock();
     if (m_busy || !date.isValid() || date.year() < 1 || date.year() > 9999)
         return;
     clearError();
-    const auto first = gridStart(date, expanded);
+    // 周历也读取整个月历的打卡标记，拖动时无需等待数据库。
+    const auto first = gridStart(date, true);
     request.day = iso(date);
     request.first = iso(first);
-    request.last = iso(std::min(first.addDays(gridSize(date, expanded) - 1), QDate(9999, 12, 31)));
+    request.last = iso(std::min(first.addDays(gridSize(date, true) - 1), QDate(9999, 12, 31)));
     m_busy = true;
     emit busyChanged();
 
-    m_pool.start([this, request, date, today, expanded] {
+    m_pool.start([this, request, date, today] {
         daily::Snapshot result;
         std::optional<daily::Failure> error;
         try {
@@ -201,14 +203,13 @@ void HomeViewModel::load(QDate date, bool expanded, daily::Request request)
         } catch (...) {
             error = daily::Failure::Storage;
         }
-        QMetaObject::invokeMethod(this, [this, date, today, expanded, error,
+        QMetaObject::invokeMethod(this, [this, date, today, error,
                 creating = request.action == daily::Request::Create, result = std::move(result)]() mutable {
             if (error) {
                 errorMessage(*error);
             } else {
                 m_today = today;
                 m_selected = date;
-                m_expanded = expanded;
                 apply(std::move(result));
                 emit changed();
             }

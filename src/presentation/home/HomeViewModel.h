@@ -19,6 +19,7 @@ class HomeViewModel final : public QAbstractListModel
     Q_PROPERTY(QString monthLabel READ monthLabel NOTIFY changed)
     Q_PROPERTY(QString dayLabel READ dayLabel NOTIFY changed)
     Q_PROPERTY(QVariantList days READ days NOTIFY changed)
+    Q_PROPERTY(QVariantList monthDays READ monthDays NOTIFY changed)
     Q_PROPERTY(bool expanded READ expanded NOTIFY changed)
     Q_PROPERTY(bool isToday READ isToday NOTIFY changed)
     Q_PROPERTY(bool isFuture READ isFuture NOTIFY changed)
@@ -37,7 +38,8 @@ public:
     int completed() const;
     QString monthLabel() const;
     QString dayLabel() const;
-    QVariantList days() const;
+    QVariantList days() const { return calendarDays(m_expanded); }
+    QVariantList monthDays() const { return calendarDays(true); }
     bool expanded() const { return m_expanded; }
     bool isToday() const { return m_selected == m_today; }
     bool isFuture() const { return m_selected > m_today; }
@@ -60,7 +62,8 @@ signals:
     void created();
 
 private:
-    void load(QDate date, bool expanded, daily::Request request = {});
+    QVariantList calendarDays(bool expanded) const;
+    void load(QDate date, daily::Request request = {});
     void apply(daily::Snapshot snapshot);
     void errorMessage(daily::Failure failure);
     Runner m_run;

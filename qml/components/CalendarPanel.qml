@@ -96,16 +96,17 @@ Column {
         width: parent.width
         clip: true
         readonly property int rowHeight: 44
-        property real progress: panel.home.expanded ? 1 : 0
+        readonly property var monthDays: panel.home.monthDays
+        readonly property real travel: rowHeight * (monthDays.length / 7 - 1)
+        property real progress: handleDrag.tracking
+                                ? Math.max(0, Math.min(1, handleDrag.startProgress + handleDrag.distance / travel))
+                                : panel.home.expanded ? 1 : 0
         Behavior on progress {
+            enabled: !handleDrag.tracking
             NumberAnimation { duration: 280; easing.type: Easing.InOutCubic }
         }
 
-        // 收起时模型已切到周历，保留整月直到选中周滑回首行。
-        readonly property var days: panel.home.days
-        property var monthDays: []
-        onDaysChanged: if (days.length > 7) monthDays = days
-        readonly property var visibleDays: progress > 0 ? monthDays : days
+        readonly property var visibleDays: progress > 0 ? monthDays : panel.home.days
         readonly property int selectedWeek: {
             for (let i = 0; i < visibleDays.length; ++i) {
                 if (visibleDays[i].selected)
@@ -113,7 +114,7 @@ Column {
             }
             return 0
         }
-        height: rowHeight * (1 + (visibleDays.length / 7 - 1) * progress)
+        height: rowHeight + travel * progress
 
         DragHandler {
             target: null
@@ -139,7 +140,7 @@ Column {
                 x: (index % 7) * width
                 y: (week - calendar.selectedWeek * (1 - calendar.progress)) * height
                 opacity: week === calendar.selectedWeek ? 1 : Math.min(1, calendar.progress * 1.5)
-                enabled: panel.home.expanded || calendar.progress === 0
+                enabled: !handleDrag.tracking && (panel.home.expanded || calendar.progress === 0)
                 Accessible.name: modelData.label + (modelData.marked ? qsTr("，有打卡") : "")
                 Accessible.checked: modelData.selected
                 onClicked: panel.home.selectDay(index)
@@ -178,6 +179,29 @@ Column {
         height: 24
         onClicked: panel.home.toggleMonth()
         Accessible.name: panel.home.expanded ? qsTr("收起月历") : qsTr("展开月历")
+        DragHandler {
+            id: handleDrag
+            target: null
+            xAxis.enabled: false
+            dragThreshold: 5
+            grabPermissions: PointerHandler.CanTakeOverFromAnything
+            property bool tracking: false
+            property real startProgress: 0
+            property real distance: 0
+            onTranslationChanged: if (active) distance = activeTranslation.y
+            onActiveChanged: {
+                if (active) {
+                    startProgress = calendar.progress
+                    distance = 0
+                    tracking = true
+                } else {
+                    const threshold = Math.min(calendar.rowHeight, calendar.travel / 4)
+                    if (panel.home.expanded ? distance < -threshold : distance > threshold)
+                        panel.home.toggleMonth()
+                    tracking = false
+                }
+            }
+        }
         Rectangle {
             anchors.centerIn: parent
             width: 34

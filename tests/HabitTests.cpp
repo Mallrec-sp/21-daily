@@ -171,6 +171,35 @@ private slots:
         QCOMPARE(model.monthLabel(), "2027年2月");
     }
 
+    void monthPreviewKeepsMarksOutsideCurrentWeek()
+    {
+        QTemporaryDir dir;
+        QDate now(2026, 12, 1);
+        HomeViewModel model([&](const Request &r) {
+            return runTransaction(dir.filePath("test.sqlite"), r, iso(now));
+        }, [&] { return now; });
+        QTRY_VERIFY(!model.busy());
+        model.createHabit("阅读", 1);
+        QTRY_VERIFY(!model.busy());
+        model.toggleHabit(0);
+        QTRY_VERIFY(!model.busy());
+
+        now = QDate(2026, 12, 30);
+        model.refresh();
+        QTRY_VERIFY(!model.busy());
+        QCOMPARE(model.days().size(), 7);
+        const auto preview = model.monthDays();
+        QCOMPARE(preview.size(), 35);
+        QVERIFY(preview.at(1).toMap().value("marked").toBool());
+        QVERIFY(preview.at(30).toMap().value("selected").toBool());
+        model.toggleMonth();
+        QVERIFY(!model.busy());
+        QCOMPARE(model.days(), preview);
+        model.toggleMonth();
+        QCOMPARE(model.days().size(), 7);
+        QVERIFY(model.isToday());
+    }
+
     void retryAfterFailure()
     {
         bool fail = true;
