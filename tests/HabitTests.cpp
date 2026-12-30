@@ -1,6 +1,8 @@
 // Author: Mallrec
 #include "infrastructure/repository/SqliteHabitRepository.h"
 #include "presentation/home/HomeViewModel.h"
+#include <QSqlDatabase>
+#include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -72,7 +74,7 @@ private slots:
         r.name = "晨跑";
         r.id = runTransaction(path, r, r.day).habits.at(0).id;
         expectFailure(r.day, Failure::DuplicateName);
-        for (auto action : {Request::Create, Request::Check, Request::Undo}) {
+        for (auto action : {Request::Create, Request::Check, Request::Undo, Request::Remove}) {
             r.action = action;
             expectFailure("2027-01-01", Failure::ReadOnlyDay);
             expectFailure("2026-12-30", Failure::ReadOnlyDay);
@@ -81,6 +83,56 @@ private slots:
         const auto result = runTransaction(path, r, "2027-01-01");
         QCOMPARE(result.habits.size(), size_t(1));
         QCOMPARE(result.habits.front().totalDays, 0);
+    }
+
+    void removeAfterUpgradePreservesOnlyPastRecords()
+    {
+        QTemporaryDir dir;
+        const auto path = dir.filePath("v1.sqlite");
+        {
+            auto db = QSqlDatabase::addDatabase("QSQLITE", "v1");
+            db.setDatabaseName(path);
+            QVERIFY(db.open());
+            QSqlQuery q(db);
+            QVERIFY(q.exec("CREATE TABLE habits (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, "
+                           "icon INTEGER NOT NULL, created_day TEXT NOT NULL)"));
+            QVERIFY(q.exec("CREATE TABLE check_ins (habit_id INTEGER NOT NULL REFERENCES habits(id), "
+                           "day TEXT NOT NULL, PRIMARY KEY(habit_id, day))"));
+            QVERIFY(q.exec("CREATE INDEX check_ins_day ON check_ins(day)"));
+            QVERIFY(q.exec("INSERT INTO habits VALUES (8,'阅读',1,'2026-12-29'),(23,'散步',2,'2026-12-30')"));
+            QVERIFY(q.exec("INSERT INTO check_ins VALUES (8,'2026-12-29'),(8,'2026-12-30')"));
+            QVERIFY(q.exec("PRAGMA user_version = 1"));
+        }
+        QSqlDatabase::removeDatabase("v1");
+        const QDate today(2026, 12, 30);
+        HomeViewModel model([&](const Request &r) {
+            return runTransaction(path, r, iso(today));
+        }, [today] { return today; });
+        QTRY_VERIFY(!model.busy());
+        QVERIFY(model.error().isEmpty());
+        QCOMPARE(model.completed(), 1);
+        QCOMPARE(model.data(model.index(0), HomeViewModel::TotalDays).toInt(), 2);
+        model.removeHabit(model.data(model.index(0), HomeViewModel::Id).toLongLong());
+        QTRY_VERIFY(!model.busy());
+        QVERIFY(model.error().isEmpty());
+        QCOMPARE(model.rowCount(), 1);
+        QCOMPARE(model.data(model.index(0), HomeViewModel::Name).toString(), "散步");
+        QCOMPARE(model.completed(), 0);
+        QVERIFY(model.days().at(1).toMap().value("marked").toBool());
+        QVERIFY(!model.days().at(2).toMap().value("marked").toBool());
+        const auto yesterday = runTransaction(path, forDay(today.addDays(-1)), iso(today));
+        QCOMPARE(yesterday.habits.size(), size_t(1));
+        QCOMPARE(yesterday.habits.front().id, 8);
+        QVERIFY(yesterday.habits.front().checked);
+        QCOMPARE(runTransaction(path, forDay(today.addDays(1)), iso(today)).habits.size(), size_t(1));
+        model.createHabit("阅读", 1);
+        QTRY_VERIFY(!model.busy());
+        QCOMPARE(model.rowCount(), 2);
+        QCOMPARE(model.data(model.index(1), HomeViewModel::TotalDays).toInt(), 0);
+        model.removeHabit(8);
+        QTRY_VERIFY(!model.busy());
+        QVERIFY(!model.error().isEmpty());
+        QCOMPARE(model.rowCount(), 2);
     }
 
     void calendarAndMidnight()

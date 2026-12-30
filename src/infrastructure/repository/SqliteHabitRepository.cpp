@@ -36,31 +36,53 @@ public:
             throw Failure::Storage;
         const int current = version.value(0).toInt();
         version.finish();
-        if (current == 1)
+        if (current == 2)
             return;
-        if (current != 0)
+        if (current != 0 && current != 1)
             throw Failure::Storage;
-        query("CREATE TABLE habits (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, "
-              "icon INTEGER NOT NULL, created_day TEXT NOT NULL)");
+        // v1 的名称全局唯一。事务内保留原 ID 和打卡，只限制未删除的习惯重名。
+        if (current == 1) {
+            query("ALTER TABLE habits RENAME TO habits_v1");
+            query("ALTER TABLE check_ins RENAME TO check_ins_v1");
+        }
+        query("CREATE TABLE habits (id INTEGER PRIMARY KEY, name TEXT NOT NULL, "
+              "icon INTEGER NOT NULL, created_day TEXT NOT NULL, removed_day TEXT)");
+        query("CREATE UNIQUE INDEX active_habit_name ON habits(name) WHERE removed_day IS NULL");
         query("CREATE TABLE check_ins (habit_id INTEGER NOT NULL REFERENCES habits(id), "
               "day TEXT NOT NULL, PRIMARY KEY(habit_id, day))");
+        if (current == 1) {
+            query("INSERT INTO habits(id,name,icon,created_day) SELECT id,name,icon,created_day FROM habits_v1");
+            query("INSERT INTO check_ins SELECT habit_id,day FROM check_ins_v1");
+            query("DROP TABLE check_ins_v1");
+            query("DROP TABLE habits_v1");
+        }
         query("CREATE INDEX check_ins_day ON check_ins(day)");
-        query("PRAGMA user_version = 1");
+        query("PRAGMA user_version = 2");
     }
 
     void create(const std::string &name, int icon, const Day &day) override
     {
         auto q = query("INSERT INTO habits(name,icon,created_day) VALUES(?,?,?) "
-                       "ON CONFLICT(name) DO NOTHING",
+                       "ON CONFLICT(name) WHERE removed_day IS NULL DO NOTHING",
                        {QString::fromStdString(name), icon, QString::fromStdString(day)});
         if (!q.numRowsAffected())
             throw Failure::DuplicateName;
     }
 
+    void remove(HabitId id, const Day &day) override
+    {
+        const auto date = QString::fromStdString(day);
+        auto result = query("UPDATE habits SET removed_day=? WHERE id=? AND created_day<=? "
+                            "AND removed_day IS NULL", {date, qlonglong(id), date});
+        if (!result.numRowsAffected())
+            throw Failure::MissingHabit;
+        query("DELETE FROM check_ins WHERE habit_id=? AND day>=?", {qlonglong(id), date});
+    }
+
     void setChecked(HabitId id, const Day &day, bool checked) override
     {
         const QVariantList args{qlonglong(id), QString::fromStdString(day)};
-        if (!query("SELECT 1 FROM habits WHERE id=? AND created_day<=?", args).next())
+        if (!query("SELECT 1 FROM habits WHERE id=? AND created_day<=? AND removed_day IS NULL", args).next())
             throw Failure::MissingHabit;
         if (checked)
             query("INSERT INTO check_ins(habit_id,day) VALUES(?,?) "
@@ -75,7 +97,8 @@ public:
         const auto date = QString::fromStdString(day);
         auto q = query("SELECT h.id,h.name,h.icon,COUNT(c.day),MAX(c.day)=? "
                        "FROM habits h LEFT JOIN check_ins c ON c.habit_id=h.id AND c.day<=? "
-                       "WHERE h.created_day<=? GROUP BY h.id ORDER BY h.id", {date, date, date});
+                       "WHERE h.created_day<=? AND (h.removed_day IS NULL OR h.removed_day>?) "
+                       "GROUP BY h.id ORDER BY h.id", {date, date, date, date});
         while (q.next()) {
             result.habits.push_back({q.value(0).toLongLong(), q.value(1).toString().toStdString(),
                                      q.value(2).toInt(), q.value(3).toInt(), q.value(4).toBool()});

@@ -52,7 +52,8 @@ int HomeViewModel::rowCount(const QModelIndex &parent) const
 
 QHash<int, QByteArray> HomeViewModel::roleNames() const
 {
-    return {{Name, "habitName"}, {Icon, "habitIcon"}, {TotalDays, "totalDays"}, {Checked, "done"}};
+    return {{Name, "habitName"}, {Icon, "habitIcon"}, {TotalDays, "totalDays"},
+            {Checked, "done"}, {Id, "habitId"}};
 }
 
 QVariant HomeViewModel::data(const QModelIndex &index, int role) const
@@ -65,6 +66,7 @@ QVariant HomeViewModel::data(const QModelIndex &index, int role) const
     case Icon: return habit.icon;
     case TotalDays: return habit.totalDays;
     case Checked: return habit.checked;
+    case Id: return qlonglong(habit.id);
     default: return {};
     }
 }
@@ -166,6 +168,14 @@ void HomeViewModel::toggleHabit(int row)
     daily::Request request;
     request.action = habit.checked ? daily::Request::Undo : daily::Request::Check;
     request.id = habit.id;
+    load(m_selected, request);
+}
+
+void HomeViewModel::removeHabit(qint64 habitId)
+{
+    daily::Request request;
+    request.action = daily::Request::Remove;
+    request.id = habitId;
     load(m_selected, request);
 }
 

@@ -20,6 +20,9 @@ Snapshot execute(IHabitRepository &repository, const Request &request, const Day
     case Request::Undo:
         repository.setChecked(request.id, today, request.action == Request::Check);
         break;
+    case Request::Remove:
+        repository.remove(request.id, today);
+        break;
     case Request::Load:
         break;
     }

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import Daily21.Models
+import "qml/components"
 
 ApplicationWindow {
     id: window
@@ -22,6 +23,12 @@ ApplicationWindow {
         qsTr("冥想 5 分钟"), qsTr("记录心情"), qsTr("早点睡觉")
     ]
 
+    DeleteHabitDialog {
+        id: deletion
+        parent: window.contentItem
+        home: window.home
+    }
+
     HabitEditor {
         id: editor
         parent: window.contentItem
@@ -36,6 +43,7 @@ ApplicationWindow {
 
         Flickable {
             id: scroll
+            onMovementStarted: habitList.openId = 0
             anchors.fill: parent
             anchors.bottomMargin: 86
             contentWidth: width
@@ -195,84 +203,25 @@ ApplicationWindow {
                 }
 
                 Column {
+                    id: habitList
                     width: parent.width
                     spacing: 10
+                    property var openId: 0
+                    Connections {
+                        target: window.home
+                        function onChanged() { habitList.openId = 0 }
+                    }
                     Repeater {
                         model: window.home
-                        AbstractButton {
+                        HabitCard {
                             id: habit
-                            required property int index
-                            required property string habitName
-                            required property int habitIcon
-                            required property int totalDays
-                            required property bool done
                             width: body.width
-                            height: Math.max(86, name.implicitHeight + 54)
-                            enabled: window.home.isToday && !window.home.busy
-                            Accessible.name: habitName + (window.home.isFuture ? qsTr("，当天可打卡")
-                                             : done ? qsTr("，已打卡，可撤销") : qsTr("，打卡"))
-                            onClicked: window.home.toggleHabit(index)
-                            background: Rectangle {
-                                color: habit.down ? "#E2EDE6" : "#FFFFFF"
-                                radius: 20
-                                border.color: "#E6EEE6"
-                            }
-                            Rectangle {
-                                id: tile
-                                anchors.verticalCenter: parent.verticalCenter
-                                x: 14
-                                width: 46
-                                height: 46
-                                radius: 15
-                                color: rowIcon.tint
-                                HabitIcon {
-                                    id: rowIcon
-                                    anchors.centerIn: parent
-                                    width: 30
-                                    height: 30
-                                    kind: habit.habitIcon
-                                }
-                            }
-                            Column {
-                                anchors.left: tile.right
-                                anchors.leftMargin: 12
-                                anchors.right: action.left
-                                anchors.rightMargin: 8
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 4
-                                Text {
-                                    id: name
-                                    text: habit.habitName
-                                    textFormat: Text.PlainText
-                                    width: parent.width
-                                    wrapMode: Text.WrapAnywhere
-                                    color: "#173D33"
-                                    font.bold: true
-                                    font.pixelSize: 16
-                                }
-                                Text {
-                                    text: qsTr("累计 %1 天").arg(habit.totalDays)
-                                    color: "#698075"
-                                    font.pixelSize: 13
-                                }
-                            }
-                            Rectangle {
-                                id: action
-                                anchors.right: parent.right
-                                anchors.rightMargin: 14
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 78
-                                height: 38
-                                radius: 19
-                                color: habit.done ? "#DCF1DF" : window.home.isToday ? "#165748" : "#EFF2EF"
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: window.home.isFuture ? qsTr("未开始")
-                                          : habit.done ? qsTr("✓ 已打卡") : window.home.isToday ? qsTr("打卡") : qsTr("未打卡")
-                                    font.pixelSize: 14
-                                    font.bold: true
-                                    color: habit.done ? "#20654C" : window.home.isToday ? "white" : "#6C8178"
-                                }
+                            home: window.home
+                            opened: habitList.openId === habitId
+                            onReveal: show => habitList.openId = show ? habit.habitId : 0
+                            onRequestDelete: {
+                                habitList.openId = 0
+                                deletion.confirm(habitId, habitName, habitIcon, totalDays, done)
                             }
                         }
                     }
@@ -281,8 +230,9 @@ ApplicationWindow {
                 Text {
                     width: parent.width
                     topPadding: 14
-                    visible: window.home.isToday ? window.home.completed > 0 : window.home.count === 0
-                    text: window.home.isToday ? qsTr("再次点击已打卡的习惯即可撤销") : qsTr("这一天还没有习惯")
+                    visible: window.home.isToday ? window.home.count > 0 : window.home.count === 0
+                    text: !window.home.isToday ? qsTr("这一天还没有习惯")
+                          : window.home.completed > 0 ? qsTr("左滑取消打卡  ·  长按删除习惯") : qsTr("长按卡片可删除习惯")
                     font.pixelSize: 13
                     color: "#61786E"
                     horizontalAlignment: Text.AlignHCenter

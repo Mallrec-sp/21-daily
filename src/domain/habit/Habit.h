@@ -31,6 +31,7 @@ class IHabitRepository
 public:
     virtual ~IHabitRepository() = default;
     virtual void create(const std::string &name, int icon, const Day &day) = 0;
+    virtual void remove(HabitId id, const Day &day) = 0;
     virtual void setChecked(HabitId id, const Day &day, bool checked) = 0;
     virtual Snapshot read(const Day &day, const Day &first, const Day &last) = 0;
 };

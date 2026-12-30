@@ -6,7 +6,7 @@
 namespace daily {
 
 struct Request {
-    enum Action { Load, Create, Check, Undo };
+    enum Action { Load, Create, Check, Undo, Remove };
     Action action = Load;
     Day day;
     Day first;

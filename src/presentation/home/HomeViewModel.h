@@ -31,7 +31,7 @@ public:
     explicit HomeViewModel(Runner run, Clock clock = QDate::currentDate);
     ~HomeViewModel() override;
 
-    enum Role { Name = Qt::UserRole + 1, Icon, TotalDays, Checked };
+    enum Role { Name = Qt::UserRole + 1, Icon, TotalDays, Checked, Id };
     int rowCount(const QModelIndex &parent = {}) const override;
     QHash<int, QByteArray> roleNames() const override;
     QVariant data(const QModelIndex &index, int role) const override;
@@ -54,6 +54,7 @@ public:
     Q_INVOKABLE void toggleMonth();
     Q_INVOKABLE void createHabit(const QString &name, int icon);
     Q_INVOKABLE void toggleHabit(int row);
+    Q_INVOKABLE void removeHabit(qint64 habitId);
     Q_INVOKABLE void clearError();
 
 signals:

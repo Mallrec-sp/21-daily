@@ -36,13 +36,11 @@ target_link_libraries(daily_presentation PUBLIC daily_application Qt6::Qml)
 qt_add_executable(21-daily main.cpp)
 set(components
     qml/components/CalendarPanel.qml
+    qml/components/HabitCard.qml
+    qml/components/DeleteHabitDialog.qml
     qml/components/HabitEditor.qml
     qml/components/HabitIcon.qml
 )
-foreach(component IN LISTS components)
-    get_filename_component(filename "${component}" NAME)
-    set_source_files_properties("${component}" PROPERTIES QT_RESOURCE_ALIAS "${filename}")
-endforeach()
 qt_add_qml_module(21-daily
     URI Daily21
     VERSION 1.0
@@ -70,7 +68,7 @@ if(NOT ANDROID)
     if(BUILD_TESTING)
         find_package(Qt6 REQUIRED COMPONENTS Test)
         add_executable(habit_tests tests/HabitTests.cpp)
-        target_link_libraries(habit_tests PRIVATE daily_infrastructure daily_presentation Qt6::Test)
+        target_link_libraries(habit_tests PRIVATE daily_infrastructure daily_presentation Qt6::Test Qt6::Sql)
         add_test(NAME habit_tests COMMAND habit_tests)
     endif()
 endif()
