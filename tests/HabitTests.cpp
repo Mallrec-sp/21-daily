@@ -1,7 +1,10 @@
 // Author: Mallrec
 #include "infrastructure/repository/SqliteHabitRepository.h"
 #include "presentation/home/HomeViewModel.h"
+#include "presentation/update/UpdateModel.h"
 #include <QAbstractItemModelTester>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSignalSpy>
 #include <QSqlDatabase>
 #include <QSqlQuery>
@@ -28,6 +31,39 @@ class HabitTests : public QObject
     Q_OBJECT
 
 private slots:
+    void storeReleaseValidation()
+    {
+        QJsonObject latest{
+            {"package", "com.mallrec.daily21"}, {"version", "0.2.0"}, {"versionCode", 2},
+            {"size", 16000000}, {"notes", "  更新说明  "},
+            {"signer", QString(64, 'a')}, {"sha256", QString(64, 'b')},
+            {"url", "/store/download/com.mallrec.daily21/2"}
+        };
+        const auto parse = [](QJsonObject info) {
+            return StoreRelease::parse(QJsonDocument(QJsonObject{{"latest", info}}).toJson());
+        };
+        const auto release = parse(latest);
+        QCOMPARE(release.code, 2);
+        QCOMPARE(release.notes, QStringLiteral("更新说明"));
+        QCOMPARE(release.size, 16000000);
+        QCOMPARE(StoreRelease::parse("not json").code, 0);
+        for (const auto &key : {"package", "version", "versionCode", "size", "signer", "sha256", "url"}) {
+            auto incomplete = latest;
+            incomplete.remove(key);
+            QCOMPARE(parse(incomplete).code, 0);
+        }
+        const QJsonObject invalid{
+            {"package", "com.example.other"}, {"version", " "}, {"versionCode", 3},
+            {"size", 268435457}, {"signer", QString(64, 'g')}, {"sha256", "deadbeef"},
+            {"url", "https://example.org/app.apk"}
+        };
+        for (auto it = invalid.begin(); it != invalid.end(); ++it) {
+            auto changed = latest;
+            changed.insert(it.key(), it.value());
+            QCOMPARE(parse(changed).code, 0);
+        }
+    }
+
     void persistedCountsAndUndo()
     {
         QTemporaryDir dir;

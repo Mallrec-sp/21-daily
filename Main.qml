@@ -23,6 +23,30 @@ ApplicationWindow {
         qsTr("冥想 5 分钟"), qsTr("记录心情"), qsTr("早点睡觉")
     ]
 
+    UpdateModel {
+        id: updater
+        onUpdateOffered: updateDialog.open()
+    }
+    Timer {
+        interval: 1200
+        running: Qt.platform.os === "android"
+        onTriggered: updater.check(true)
+    }
+    SettingsPage {
+        id: settings
+        updates: updater
+        onShowAbout: aboutPage.open()
+    }
+    SettingsPage {
+        id: aboutPage
+        updates: updater
+        about: true
+    }
+    UpdateDialog {
+        id: updateDialog
+        updates: updater
+    }
+
     DeleteHabitDialog {
         id: deletion
         parent: window.contentItem
@@ -266,7 +290,7 @@ ApplicationWindow {
             id: add
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 18
-            width: parent.width
+            width: parent.width - preferences.width - 12
             height: 56
             enabled: !window.home.busy
             text: window.home.isToday ? qsTr("新建习惯") : qsTr("回到今天")
@@ -287,6 +311,26 @@ ApplicationWindow {
                 font.bold: true
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
+            }
+        }
+        AbstractButton {
+            id: preferences
+            anchors.right: parent.right
+            anchors.bottom: add.bottom
+            width: 56
+            height: 56
+            Accessible.name: qsTr("设置")
+            onClicked: settings.open()
+            background: Rectangle {
+                color: preferences.down ? "#CEE4D6" : "#E1EFE5"
+                radius: 20
+            }
+            Image {
+                anchors.centerIn: parent
+                width: 26
+                height: 26
+                sourceSize: Qt.size(78, 78)
+                source: "resources/settings.svg"
             }
         }
     }

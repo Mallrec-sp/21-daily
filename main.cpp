@@ -12,6 +12,7 @@
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
+    QGuiApplication::setApplicationVersion(QStringLiteral(DAILY_VERSION_NAME));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("21-daily"));
 #ifdef Q_OS_ANDROID
     // 在加载 QML 前按设备像素栅格化文字，避免小号中文笔画发虚。

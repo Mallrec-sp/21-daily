@@ -1,6 +1,7 @@
 # Author: Mallrec
 cmake_minimum_required(VERSION 3.21)
-project(21-daily VERSION 0.1.0 LANGUAGES CXX)
+project(21-daily VERSION 0.2.0 LANGUAGES CXX)
+set(DAILY_VERSION_CODE 2)
 
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/requirements.txt")
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/requirements.txt" requirements REGEX "^[A-Z_]+=")
@@ -29,9 +30,16 @@ qt_add_qml_module(daily_presentation
     URI Daily21.Models
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Daily21/Models"
     SOURCES src/presentation/home/HomeViewModel.h src/presentation/home/HomeViewModel.cpp
+            src/presentation/update/UpdateModel.h src/presentation/update/UpdateModel.cpp
 )
-target_include_directories(daily_presentation PRIVATE src/presentation/home)
+target_include_directories(daily_presentation PRIVATE src/presentation/home src/presentation/update)
 target_link_libraries(daily_presentation PUBLIC daily_application Qt6::Qml)
+target_compile_definitions(daily_presentation PUBLIC
+    DAILY_VERSION_NAME="${PROJECT_VERSION}" DAILY_VERSION_CODE=${DAILY_VERSION_CODE})
+if(ANDROID)
+    find_package(Qt6 REQUIRED COMPONENTS Concurrent)
+    target_link_libraries(daily_presentation PRIVATE Qt6::Concurrent Qt6::Gui)
+endif()
 
 qt_add_executable(21-daily main.cpp)
 set(components
@@ -40,14 +48,16 @@ set(components
     qml/components/DeleteHabitDialog.qml
     qml/components/HabitEditor.qml
     qml/components/HabitIcon.qml
+    qml/components/SettingsPage.qml
+    qml/components/UpdateDialog.qml
 )
 qt_add_qml_module(21-daily
     URI Daily21
     VERSION 1.0
     QML_FILES Main.qml ${components}
-    RESOURCES resources/valley.svg
+    RESOURCES resources/valley.svg resources/app-icon.svg resources/settings.svg
 )
-target_link_libraries(21-daily PRIVATE daily_infrastructure daily_presentationplugin Qt6::Quick Qt6::Svg)
+target_link_libraries(21-daily PRIVATE daily_infrastructure daily_presentation daily_presentationplugin Qt6::Quick Qt6::Svg)
 
 if(ANDROID)
     # 显式引入 SQLite 驱动，确保 androiddeployqt 打包 SQL 插件。
@@ -58,6 +68,7 @@ if(ANDROID)
         QT_ANDROID_PACKAGE_NAME "com.mallrec.daily21"
         QT_ANDROID_APP_ICON "@mipmap/ic_launcher"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
+        QT_ANDROID_VERSION_CODE "${DAILY_VERSION_CODE}"
         QT_ANDROID_COMPILE_SDK_VERSION "${DAILY_ANDROID_SDK_VERSION}"
         QT_ANDROID_TARGET_SDK_VERSION "${DAILY_ANDROID_SDK_VERSION}"
         QT_ANDROID_SDK_BUILD_TOOLS_REVISION "${DAILY_ANDROID_BUILD_TOOLS_VERSION}"
