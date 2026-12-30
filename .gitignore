@@ -6,3 +6,13 @@
 *.user
 *.user.*
 CMakeUserPresets.json
+
+# Android 本地签名文件
+/signing/
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.pass
+keystore.properties
+signing.properties

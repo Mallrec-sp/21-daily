@@ -39,17 +39,25 @@ ctest --test-dir build-debug --output-on-failure
 ```bash
 ./scripts/setup.sh --check          # 检查环境，不下载依赖
 ./scripts/build-android.sh          # 编译 Debug APK
-./scripts/build-android.sh Release  # 编译未签名的 Release APK
+./scripts/build-android.sh Release  # 编译 Release APK，自动签名并验证
 ```
 
 | 用途 | APK 路径 | 签名状态 |
 | --- | --- | --- |
 | 手机调试 | `build-android-debug/android-build/21-daily.apk` | 已使用调试签名，可安装测试 |
-| 正式发布 | `build-android-release/android-build/21-daily.apk` | 需自行签名后才能安装 |
+| 正式发布 | `build-android-release/android-build/21-daily.apk` | 已验证正式签名，可安装 |
 
 两个 APK 的文件名相同，请按目录区分。包名为 `com.mallrec.daily21`，目标架构为 `arm64-v8a`。首次打包时，Gradle 会联网下载依赖。
 
 两个平台的构建脚本都默认编译 Debug 版，重复运行会复用已有构建目录。可用 `JOBS` 限制并行编译任务数，例如 `JOBS=4 ./scripts/build-android.sh`。
+
+### Android 正式签名
+
+Debug 构建无需正式密钥。Release 构建默认从 `~/.config/21-daily/signing/` 读取密钥库 `release.p12` 和密码文件 `release.pass`。设置了 `XDG_CONFIG_HOME` 时，配置根目录随之改变。也可以用 `DAILY21_SIGNING_DIR` 直接指定签名目录。
+
+请将这两个文件保存在仓库外，做好加密备份，切勿提交到 Git。换电脑时从备份恢复原文件。脚本只保存公开证书的 SHA-256 指纹，缺少签名文件或证书不匹配时会停止构建。
+
+Debug 和 Release 包名相同、签名不同，无法相互覆盖安装。若要保留已有打卡记录，请使用另一台设备或单独的模拟器测试，卸载会清除本地数据。
 
 ### 在 Android 模拟器上安装 APK
 
