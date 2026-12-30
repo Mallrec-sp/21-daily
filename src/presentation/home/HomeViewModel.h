@@ -21,7 +21,7 @@ class HomeViewModel final : public QAbstractListModel
     Q_PROPERTY(QVariantList days READ days NOTIFY changed)
     Q_PROPERTY(bool expanded READ expanded NOTIFY changed)
     Q_PROPERTY(bool isToday READ isToday NOTIFY changed)
-    Q_PROPERTY(bool canAdvance READ canAdvance NOTIFY changed)
+    Q_PROPERTY(bool isFuture READ isFuture NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
 public:
@@ -40,7 +40,7 @@ public:
     QVariantList days() const;
     bool expanded() const { return m_expanded; }
     bool isToday() const { return m_selected == m_today; }
-    bool canAdvance() const;
+    bool isFuture() const { return m_selected > m_today; }
     bool busy() const { return m_busy; }
     QString error() const { return m_error; }
 

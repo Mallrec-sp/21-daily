@@ -75,6 +75,7 @@ private slots:
         for (auto action : {Request::Create, Request::Check, Request::Undo}) {
             r.action = action;
             expectFailure("2027-01-01", Failure::ReadOnlyDay);
+            expectFailure("2026-12-30", Failure::ReadOnlyDay);
         }
         r.action = Request::Load;
         const auto result = runTransaction(path, r, "2027-01-01");
@@ -100,8 +101,6 @@ private slots:
         QTRY_VERIFY(!model.busy());
         QCOMPARE(model.completed(), 1);
         QVERIFY(model.days().at(3).toMap().value("marked").toBool());
-        model.selectDay(4);
-        QVERIFY(!model.busy());
         QVERIFY(model.isToday());
         now = now.addDays(1);
         model.refresh();
@@ -113,7 +112,6 @@ private slots:
         QCOMPARE(model.days().size(), 35);
         model.shift(-1);
         QTRY_VERIFY(!model.busy());
-        QVERIFY(model.canAdvance());
         QCOMPARE(model.days().at(31).toMap().value("label").toString(), "2024-02-29");
         model.selectDay(31);
         QTRY_VERIFY(!model.busy());
@@ -129,6 +127,48 @@ private slots:
         QVERIFY(model.isToday());
         QCOMPARE(model.completed(), 0);
         QCOMPARE(model.data(model.index(0), HomeViewModel::TotalDays).toInt(), 1);
+    }
+
+    void browseFutureAcrossNewYear()
+    {
+        QTemporaryDir dir;
+        const QDate now(2026, 12, 30);
+        HomeViewModel model([&](const Request &r) {
+            return runTransaction(dir.filePath("test.sqlite"), r, iso(now));
+        }, [now] { return now; });
+        QTRY_VERIFY(!model.busy());
+        model.createHabit("阅读", 1);
+        QTRY_VERIFY(!model.busy());
+        model.selectDay(4); // 周历中跨年的星期五
+        QTRY_VERIFY(!model.busy());
+        QCOMPARE(model.monthLabel(), "2027年1月");
+        QVERIFY(model.isFuture());
+        QCOMPARE(model.dayLabel(), "1月1日");
+        QVERIFY(model.days().at(4).toMap().value("selected").toBool());
+        model.toggleHabit(0);
+        QTRY_VERIFY(!model.busy());
+        QVERIFY(!model.error().isEmpty());
+        QCOMPARE(model.completed(), 0);
+        model.refresh();
+        QTRY_VERIFY(!model.busy());
+        QCOMPARE(model.dayLabel(), "1月1日");
+        model.shift(1);
+        QTRY_VERIFY(!model.busy());
+        QCOMPARE(model.dayLabel(), "1月8日");
+        model.goToday();
+        QTRY_VERIFY(!model.busy());
+        QVERIFY(model.isToday());
+        QVERIFY(!model.isFuture());
+        model.toggleMonth();
+        QTRY_VERIFY(!model.busy());
+        QCOMPARE(model.days().at(32).toMap().value("label").toString(), "2027-01-01");
+        model.selectDay(32); // 12 月月历最后一行的下月日期
+        QTRY_VERIFY(!model.busy());
+        QCOMPARE(model.monthLabel(), "2027年1月");
+        QCOMPARE(model.dayLabel(), "1月1日");
+        model.shift(1);
+        QTRY_VERIFY(!model.busy());
+        QCOMPARE(model.monthLabel(), "2027年2月");
     }
 
     void retryAfterFailure()

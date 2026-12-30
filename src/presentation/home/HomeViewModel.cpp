@@ -85,11 +85,6 @@ QString HomeViewModel::dayLabel() const
     return isToday() ? tr("今日") : m_selected.toString(tr("M月d日"));
 }
 
-bool HomeViewModel::canAdvance() const
-{
-    return gridStart(m_selected, m_expanded) < gridStart(m_today, m_expanded);
-}
-
 QVariantList HomeViewModel::days() const
 {
     QSet<QString> marks;
@@ -103,7 +98,7 @@ QVariantList HomeViewModel::days() const
         result.append(QVariantMap{{"number", day.day()}, {"label", day.toString(Qt::ISODate)},
             {"selected", day == m_selected}, {"today", day == m_today},
             {"outside", m_expanded && day.month() != m_selected.month()},
-            {"future", day > m_today}, {"marked", marks.contains(day.toString(Qt::ISODate))}});
+            {"marked", marks.contains(day.toString(Qt::ISODate))}});
     }
     return result;
 }
@@ -117,10 +112,10 @@ void HomeViewModel::selectDay(int index)
 
 void HomeViewModel::shift(int direction)
 {
-    if ((direction != -1 && direction != 1) || (direction == 1 && !canAdvance()))
+    if (direction != -1 && direction != 1)
         return;
     const auto next = m_expanded ? m_selected.addMonths(direction) : m_selected.addDays(7 * direction);
-    load(std::min(next, m_clock()), m_expanded);
+    load(next, m_expanded);
 }
 
 void HomeViewModel::toggleMonth()
@@ -139,8 +134,7 @@ void HomeViewModel::refresh()
         m_refreshPending = true;
         return;
     }
-    const auto now = m_clock();
-    load(isToday() ? now : std::min(now, m_selected), m_expanded);
+    load(isToday() ? m_clock() : m_selected, m_expanded);
 }
 
 void HomeViewModel::createHabit(const QString &name, int icon)
@@ -187,13 +181,13 @@ void HomeViewModel::errorMessage(daily::Failure failure)
 void HomeViewModel::load(QDate date, bool expanded, daily::Request request)
 {
     const auto today = m_clock();
-    if (m_busy || !date.isValid() || date.year() < 1 || date > today)
+    if (m_busy || !date.isValid() || date.year() < 1 || date.year() > 9999)
         return;
     clearError();
     const auto first = gridStart(date, expanded);
     request.day = iso(date);
     request.first = iso(first);
-    request.last = iso(first.addDays(gridSize(date, expanded) - 1));
+    request.last = iso(std::min(first.addDays(gridSize(date, expanded) - 1), QDate(9999, 12, 31)));
     m_busy = true;
     emit busyChanged();
 

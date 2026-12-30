@@ -70,8 +70,6 @@ Column {
             AbstractButton {
                 width: 42
                 height: 44
-                enabled: panel.home.canAdvance
-                opacity: enabled ? 1 : 0.25
                 Accessible.name: panel.home.expanded ? qsTr("下个月") : qsTr("下一周")
                 onClicked: panel.home.shift(1)
                 Chevron { anchors.centerIn: parent; rotation: -90 }
@@ -117,7 +115,6 @@ Column {
                 required property var modelData
                 width: panel.width / 7
                 height: 44
-                enabled: !modelData.future
                 Accessible.name: modelData.label + (modelData.marked ? qsTr("，有打卡") : "")
                 Accessible.checked: modelData.selected
                 onClicked: panel.home.selectDay(index)
@@ -134,7 +131,7 @@ Column {
                     text: cell.modelData.number
                     font.pixelSize: 16
                     font.bold: cell.modelData.selected || cell.modelData.today
-                    color: cell.modelData.selected ? "#FFFFFF" : cell.modelData.future || cell.modelData.outside
+                    color: cell.modelData.selected ? "#FFFFFF" : cell.modelData.outside
                            ? "#A6B6AE" : "#173D33"
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter

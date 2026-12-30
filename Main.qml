@@ -136,7 +136,8 @@ ApplicationWindow {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         visible: window.home.count > 0
-                        text: !window.home.isToday ? qsTr("历史记录") : window.home.completed === window.home.count
+                        text: window.home.isFuture ? qsTr("当天可打卡")
+                              : !window.home.isToday ? qsTr("历史记录") : window.home.completed === window.home.count
                               ? qsTr("全部完成") : qsTr("还剩 %1 项").arg(window.home.count - window.home.completed)
                         font.pixelSize: 13
                         color: "#557365"
@@ -208,7 +209,8 @@ ApplicationWindow {
                             width: body.width
                             height: Math.max(86, name.implicitHeight + 54)
                             enabled: window.home.isToday && !window.home.busy
-                            Accessible.name: habitName + (done ? qsTr("，已打卡，可撤销") : qsTr("，打卡"))
+                            Accessible.name: habitName + (window.home.isFuture ? qsTr("，当天可打卡")
+                                             : done ? qsTr("，已打卡，可撤销") : qsTr("，打卡"))
                             onClicked: window.home.toggleHabit(index)
                             background: Rectangle {
                                 color: habit.down ? "#E2EDE6" : "#FFFFFF"
@@ -265,7 +267,8 @@ ApplicationWindow {
                                 color: habit.done ? "#DCF1DF" : window.home.isToday ? "#165748" : "#EFF2EF"
                                 Text {
                                     anchors.centerIn: parent
-                                    text: habit.done ? qsTr("✓ 已打卡") : window.home.isToday ? qsTr("打卡") : qsTr("未打卡")
+                                    text: window.home.isFuture ? qsTr("未开始")
+                                          : habit.done ? qsTr("✓ 已打卡") : window.home.isToday ? qsTr("打卡") : qsTr("未打卡")
                                     font.pixelSize: 14
                                     font.bold: true
                                     color: habit.done ? "#20654C" : window.home.isToday ? "white" : "#6C8178"
