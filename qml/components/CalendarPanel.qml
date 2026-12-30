@@ -10,7 +10,7 @@ Column {
     width: parent.width
 
     Item {
-        enabled: !calendar.paging && !handleDrag.tracking
+        enabled: !calendar.paging && !handleDrag.active
         width: parent.width
         height: 54
         AbstractButton {
@@ -99,33 +99,37 @@ Column {
         readonly property int rowHeight: 44
         readonly property var monthDays: panel.home.monthDays
         readonly property real travel: rowHeight * (monthDays.length / 7 - 1)
-        property real progress: handleDrag.tracking
-                                ? Math.max(0, Math.min(1, handleDrag.startProgress + handleDrag.distance / travel))
-                                : panel.home.expanded ? 1 : 0
-        Behavior on progress {
-            enabled: !handleDrag.tracking
-            NumberAnimation { duration: 280; easing.type: Easing.InOutCubic }
+        property real progress: 0
+        readonly property bool expanded: panel.home.expanded
+        onExpandedChanged: settle()
+
+        // 和横向翻页一样，拖动直接改位置，松手从当前帧继续减速。
+        function settle() {
+            fold.stop()
+            fold.to = expanded ? 1 : 0
+            if (fold.to === progress)
+                return
+            fold.duration = Math.round(140 + 90 * Math.abs(fold.to - progress))
+            fold.start()
+        }
+        NumberAnimation {
+            id: fold
+            target: calendar
+            property: "progress"
+            easing.type: Easing.OutCubic
         }
 
-        readonly property var visibleDays: progress > 0 ? monthDays : panel.home.days
-        readonly property int selectedWeek: {
-            for (let i = 0; i < visibleDays.length; ++i) {
-                if (visibleDays[i].selected)
-                    return Math.floor(i / 7)
-            }
-            return 0
-        }
         // 当前页和相邻页共用一个偏移量，不同周数的月份同时过渡高度。
         property real offset: 0
         readonly property int direction: offset === 0 ? 0 : offset < 0 ? 1 : -1
         readonly property var preview: direction ? panel.home.adjacentDays(direction) : []
         readonly property bool paging: pageDrag.active || slide.running || waiting
         property bool waiting: false
-        height: rowHeight + travel * progress
-                + (preview.length - visibleDays.length) / 7 * rowHeight * Math.abs(offset) / width
+        readonly property real pageDelta: preview.length ? (preview.length - monthDays.length) / 7 * rowHeight : 0
+        height: rowHeight + progress * (travel + pageDelta * Math.abs(offset) / Math.max(1, width))
 
         function slideTo(step: int) {
-            if (panel.home.busy || handleDrag.tracking || (progress > 0 && progress < 1))
+            if (panel.home.busy || handleDrag.active || fold.running)
                 step = 0
             slide.to = -step * width
             slide.start()
@@ -135,8 +139,7 @@ Column {
             id: pageDrag
             target: null
             yAxis.enabled: false
-            enabled: !slide.running && !calendar.waiting && !handleDrag.tracking
-                     && (calendar.progress === 0 || calendar.progress === 1)
+            enabled: !slide.running && !calendar.waiting && !handleDrag.active && !fold.running
             onTranslationChanged: {
                 if (active)
                     calendar.offset = Math.max(-calendar.width, Math.min(calendar.width, activeTranslation.x))
@@ -173,7 +176,8 @@ Column {
         }
         DatePage {
             x: calendar.offset
-            dates: calendar.visibleDays
+            // 折叠时只露出选中周，开始拖动时无需重建整个月的日期格。
+            dates: calendar.monthDays
         }
         DatePage {
             x: calendar.offset + calendar.direction * calendar.width
@@ -184,6 +188,13 @@ Column {
     component DatePage: Item {
         id: page
         required property var dates
+        readonly property int selectedWeek: {
+            for (let i = 0; i < dates.length; ++i) {
+                if (dates[i].selected)
+                    return Math.floor(i / 7)
+            }
+            return 0
+        }
         width: calendar.width
         height: calendar.height
         Repeater {
@@ -196,12 +207,13 @@ Column {
                 width: panel.width / 7
                 height: calendar.rowHeight
                 x: (index % 7) * width
-                y: (week - calendar.selectedWeek * (1 - calendar.progress)) * height
-                opacity: week === calendar.selectedWeek ? 1 : Math.min(1, calendar.progress * 1.5)
-                enabled: !calendar.paging && !handleDrag.tracking && (panel.home.expanded || calendar.progress === 0)
+                y: (week - page.selectedWeek * (1 - calendar.progress)) * height
+                visible: week === page.selectedWeek || calendar.progress > 0
+                opacity: week === page.selectedWeek ? 1 : Math.min(1, calendar.progress * 1.5)
+                enabled: !calendar.paging && !handleDrag.active && !fold.running
                 Accessible.name: modelData.label + (modelData.marked ? qsTr("，有打卡") : "")
                 Accessible.checked: modelData.selected
-                onClicked: panel.home.selectDay(index)
+                onClicked: panel.home.selectDay(calendar.expanded ? index : index % 7)
                 background: Rectangle {
                     anchors.centerIn: parent
                     width: Math.min(40, cell.width - 2)
@@ -215,7 +227,7 @@ Column {
                     text: cell.modelData.number
                     font.pixelSize: 16
                     font.bold: cell.modelData.selected || cell.modelData.today
-                    color: cell.modelData.selected ? "#FFFFFF" : cell.modelData.outside
+                    color: cell.modelData.selected ? "#FFFFFF" : cell.modelData.outside && calendar.progress > 0
                            ? "#A6B6AE" : "#173D33"
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
@@ -244,20 +256,21 @@ Column {
             xAxis.enabled: false
             dragThreshold: 5
             grabPermissions: PointerHandler.CanTakeOverFromAnything
-            property bool tracking: false
             property real startProgress: 0
-            property real distance: 0
-            onTranslationChanged: if (active) distance = activeTranslation.y
+            onTranslationChanged: {
+                if (active)
+                    calendar.progress = Math.max(0, Math.min(1, startProgress + activeTranslation.y / calendar.travel))
+            }
             onActiveChanged: {
                 if (active) {
+                    fold.stop()
                     startProgress = calendar.progress
-                    distance = 0
-                    tracking = true
                 } else {
-                    const threshold = Math.min(calendar.rowHeight, calendar.travel / 4)
-                    if (panel.home.expanded ? distance < -threshold : distance > threshold)
+                    const threshold = Math.min(calendar.rowHeight / calendar.travel, 0.25)
+                    if (calendar.expanded ? calendar.progress < 1 - threshold : calendar.progress > threshold)
                         panel.home.toggleMonth()
-                    tracking = false
+                    else
+                        calendar.settle()
                 }
             }
         }
