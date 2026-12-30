@@ -11,18 +11,50 @@ foreach(entry IN LISTS requirements)
     set(DAILY_${CMAKE_MATCH_1} "${CMAKE_MATCH_2}")
 endforeach()
 
-find_package(Qt6 ${DAILY_QT_VERSION} EXACT REQUIRED COMPONENTS Quick)
+find_package(Qt6 ${DAILY_QT_VERSION} EXACT REQUIRED COMPONENTS Quick Sql Svg)
 qt_standard_project_setup(REQUIRES 6.5)
 
+add_library(daily_domain INTERFACE)
+target_include_directories(daily_domain INTERFACE src)
+target_compile_features(daily_domain INTERFACE cxx_std_20)
+
+add_library(daily_application STATIC src/application/habit/HabitService.cpp)
+target_link_libraries(daily_application PUBLIC daily_domain)
+
+add_library(daily_infrastructure STATIC src/infrastructure/repository/SqliteHabitRepository.cpp)
+target_link_libraries(daily_infrastructure PUBLIC daily_application Qt6::Core PRIVATE Qt6::Sql)
+
+qt_add_qml_module(daily_presentation
+    STATIC
+    URI Daily21.Models
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Daily21/Models"
+    SOURCES src/presentation/home/HomeViewModel.h src/presentation/home/HomeViewModel.cpp
+)
+target_include_directories(daily_presentation PRIVATE src/presentation/home)
+target_link_libraries(daily_presentation PUBLIC daily_application Qt6::Qml)
+
 qt_add_executable(21-daily main.cpp)
+set(components
+    qml/components/CalendarPanel.qml
+    qml/components/HabitEditor.qml
+    qml/components/HabitIcon.qml
+)
+foreach(component IN LISTS components)
+    get_filename_component(filename "${component}" NAME)
+    set_source_files_properties("${component}" PROPERTIES QT_RESOURCE_ALIAS "${filename}")
+endforeach()
 qt_add_qml_module(21-daily
     URI Daily21
     VERSION 1.0
-    QML_FILES Main.qml
+    QML_FILES Main.qml ${components}
+    RESOURCES resources/valley.svg
 )
-target_link_libraries(21-daily PRIVATE Qt6::Quick)
+target_link_libraries(21-daily PRIVATE daily_infrastructure daily_presentationplugin Qt6::Quick Qt6::Svg)
 
 if(ANDROID)
+    # 显式引入 SQLite 驱动，确保 androiddeployqt 打包 SQL 插件。
+    target_link_libraries(21-daily PRIVATE Qt6::Sql)
+    qt_import_plugins(21-daily INCLUDE Qt6::QSQLiteDriverPlugin)
     set_target_properties(21-daily PROPERTIES
         QT_ANDROID_PACKAGE_NAME "com.mallrec.daily21"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
@@ -30,4 +62,14 @@ if(ANDROID)
         QT_ANDROID_TARGET_SDK_VERSION "${DAILY_ANDROID_SDK_VERSION}"
         QT_ANDROID_SDK_BUILD_TOOLS_REVISION "${DAILY_ANDROID_BUILD_TOOLS_VERSION}"
     )
+endif()
+
+if(NOT ANDROID)
+    include(CTest)
+    if(BUILD_TESTING)
+        find_package(Qt6 REQUIRED COMPONENTS Test)
+        add_executable(habit_tests tests/HabitTests.cpp)
+        target_link_libraries(habit_tests PRIVATE daily_infrastructure daily_presentation Qt6::Test)
+        add_test(NAME habit_tests COMMAND habit_tests)
+    endif()
 endif()

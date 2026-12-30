@@ -2,6 +2,13 @@
 
 21-daily 使用 Qt Quick 和 C++ 开发，支持在 Linux x86_64 上编译桌面程序和 Android ARM64 安装包。
 
+## 首页与打卡
+
+- 点击推荐卡片或“新建习惯”，填写名称、选择图标并保存。
+- 点击习惯完成打卡，再次点击即可撤销。按设备本地日期每天记录一次，累计天数不限。
+- 点击年月切换周历和月历，左右滑动或点击箭头翻页。日期下方的圆点表示当天有打卡记录。选择过去的日期可查看当日进度，点击“今天”返回。
+- 习惯和记录离线保存在应用数据目录的 `habits.sqlite` 中。
+
 ## 编译
 
 在项目根目录执行以下命令。首次在新电脑上构建时，先完成[环境配置](#首次配置)。
@@ -18,6 +25,12 @@
 ```bash
 ./scripts/build.sh Release
 ./build-release/21-daily
+```
+
+桌面版默认构建 Qt Test 测试。编译 Debug 版后可运行以下命令检查打卡规则、日历和 SQLite 存储。
+
+```bash
+ctest --test-dir build-debug --output-on-failure
 ```
 
 ### Android APK
