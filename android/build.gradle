@@ -1,0 +1,22 @@
+// Author: Mallrec
+// Qt 模板按插件 ID 加载 AGP，插件需在主脚本的 classpath 中可见。
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.8.0'
+    }
+}
+
+// 复用当前 Qt 套件的 Android 构建配置，只调整正式包。
+apply from: file("$qtAndroidDir/../templates/build.gradle")
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.useLegacyPackaging.set(true)
+        variant.packaging.dex.useLegacyPackaging.set(true)
+        variant.packaging.jniLibs.excludes.add("**/libplugins_qmltooling_*.so")
+    }
+}
