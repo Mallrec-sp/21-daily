@@ -50,6 +50,24 @@ ctest --test-dir build-debug --output-on-failure
 
 两个平台的构建脚本都默认编译 Debug 版，重复运行会复用已有构建目录。可用 `JOBS` 限制并行编译任务数，例如 `JOBS=4 ./scripts/build-android.sh`。
 
+### 在 Android 模拟器上安装 APK
+
+在支持 KVM 的 Linux x86_64 电脑上，先按下方说明配置 JDK 和 Android SDK。首次运行以下命令，下载 Android 15 系统镜像并创建 Pixel 7 虚拟手机 `Daily21_API35`。
+
+```bash
+./scripts/emulator.sh --setup
+```
+
+之后按需选用以下命令。安装时会自动启动这台虚拟手机，已连接的真机不会收到安装命令。
+
+```bash
+./scripts/emulator.sh                           # 只打开虚拟手机
+./scripts/emulator.sh --install                 # 安装并启动已编译的 21-daily Debug APK
+./scripts/emulator.sh --install "/path/app.apk" # 安装其他已签名的 APK
+```
+
+修改代码后，运行 `./scripts/build-android.sh && ./scripts/emulator.sh --install` 重新编译并覆盖安装，保留模拟器内的应用数据。
+
 ## 首次配置
 
 [requirements.txt](requirements.txt) 使用 `名称=版本` 格式，由构建脚本和 CMake 读取。请用 `./scripts/setup.sh` 安装清单中的 Qt 和 Android 组件，无需运行 `pip install -r`。

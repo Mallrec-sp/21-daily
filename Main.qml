@@ -14,6 +14,8 @@ ApplicationWindow {
     visible: true
     title: "21-daily"
     color: "#F6F8F3"
+    // 在系统安全区内保留原有的 8 像素间距，滚动时也不侵入状态栏。
+    topPadding: SafeArea.margins.top + 8
     font.family: Qt.platform.os === "linux" ? "Noto Sans CJK SC" : "sans-serif"
     readonly property var suggestions: [
         qsTr("晨起喝水"), qsTr("阅读 20 分钟"), qsTr("散步 15 分钟"),
@@ -22,6 +24,7 @@ ApplicationWindow {
 
     HabitEditor {
         id: editor
+        parent: window.contentItem
         home: window.home
     }
 
@@ -36,14 +39,13 @@ ApplicationWindow {
             anchors.fill: parent
             anchors.bottomMargin: 86
             contentWidth: width
-            contentHeight: body.implicitHeight + 16
+            contentHeight: body.implicitHeight + 8
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             flickableDirection: Flickable.VerticalFlick
 
             Column {
                 id: body
-                y: 8
                 width: scroll.width
                 CalendarPanel { home: window.home }
 
@@ -153,7 +155,7 @@ ApplicationWindow {
                             required property int index
                             required property string modelData
                             width: (body.width - 12) / 2
-                            height: Math.min(112, Math.max(84, (scroll.height - 410) / 3))
+                            height: Math.min(112, Math.max(84, (scroll.height - 402) / 3))
                             enabled: !window.home.busy
                             text: modelData
                             onClicked: editor.start(modelData, index)

@@ -56,6 +56,7 @@ if(ANDROID)
     target_link_libraries(21-daily PRIVATE Qt6::Sql)
     qt_import_plugins(21-daily INCLUDE Qt6::QSQLiteDriverPlugin)
     set_target_properties(21-daily PROPERTIES
+        QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
         QT_ANDROID_PACKAGE_NAME "com.mallrec.daily21"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
         QT_ANDROID_COMPILE_SDK_VERSION "${DAILY_ANDROID_SDK_VERSION}"
