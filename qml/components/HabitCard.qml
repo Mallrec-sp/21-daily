@@ -127,7 +127,7 @@ Item {
                 width: parent.width
                 wrapMode: Text.WrapAnywhere
                 color: "#173D33"
-                font.bold: true
+                font.weight: Qt.platform.os === "android" ? Font.Medium : Font.Bold
                 font.pixelSize: 16
             }
             Text {

@@ -195,7 +195,7 @@ ApplicationWindow {
                                 anchors.bottomMargin: 12
                                 text: preset.text
                                 font.pixelSize: 16
-                                font.bold: true
+                                font.weight: Qt.platform.os === "android" ? Font.Medium : Font.Bold
                                 color: "#233F38"
                             }
                         }

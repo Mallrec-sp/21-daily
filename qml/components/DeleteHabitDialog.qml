@@ -103,7 +103,7 @@ Popup {
                     wrapMode: Text.WrapAnywhere
                     textFormat: Text.PlainText
                     font.pixelSize: 16
-                    font.bold: true
+                    font.weight: Qt.platform.os === "android" ? Font.Medium : Font.Bold
                     color: "#173D33"
                 }
                 Text {
