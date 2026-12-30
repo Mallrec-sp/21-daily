@@ -200,6 +200,41 @@ private slots:
         QVERIFY(model.isToday());
     }
 
+    void adjacentCalendarPreviewMatchesPage()
+    {
+        QTemporaryDir dir;
+        QDate now(2026, 12, 30);
+        HomeViewModel model([&](const Request &r) {
+            return runTransaction(dir.filePath("test.sqlite"), r, iso(now));
+        }, [&] { return now; });
+        QTRY_VERIFY(!model.busy());
+        const auto nextWeek = model.adjacentDays(1);
+        QCOMPARE(nextWeek.at(2).toMap().value("label").toString(), "2027-01-06");
+        QVERIFY(model.isToday());
+        model.shift(1);
+        QTRY_VERIFY(!model.busy());
+        QCOMPARE(model.days(), nextWeek);
+
+        model.goToday();
+        QTRY_VERIFY(!model.busy());
+        model.createHabit("阅读", 1);
+        QTRY_VERIFY(!model.busy());
+        model.toggleHabit(0);
+        QTRY_VERIFY(!model.busy());
+        now = QDate(2027, 1, 31);
+        model.refresh();
+        QTRY_VERIFY(!model.busy());
+        model.toggleMonth();
+        const auto december = model.adjacentDays(-1);
+        QVERIFY(december.at(30).toMap().value("marked").toBool());
+        const auto february = model.adjacentDays(1);
+        QCOMPARE(february.size(), 28);
+        QVERIFY(february.last().toMap().value("selected").toBool());
+        model.shift(1);
+        QTRY_VERIFY(!model.busy());
+        QCOMPARE(model.days(), february);
+    }
+
     void retryAfterFailure()
     {
         bool fail = true;

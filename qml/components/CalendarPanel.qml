@@ -10,6 +10,7 @@ Column {
     width: parent.width
 
     Item {
+        enabled: !calendar.paging && !handleDrag.tracking
         width: parent.width
         height: 54
         AbstractButton {
@@ -41,7 +42,7 @@ Column {
                 width: 42
                 height: 44
                 Accessible.name: panel.home.expanded ? qsTr("上个月") : qsTr("上一周")
-                onClicked: panel.home.shift(-1)
+                onClicked: calendar.slideTo(-1)
                 Chevron { anchors.centerIn: parent; rotation: 90 }
             }
             AbstractButton {
@@ -70,7 +71,7 @@ Column {
                 width: 42
                 height: 44
                 Accessible.name: panel.home.expanded ? qsTr("下个月") : qsTr("下一周")
-                onClicked: panel.home.shift(1)
+                onClicked: calendar.slideTo(1)
                 Chevron { anchors.centerIn: parent; rotation: -90 }
             }
         }
@@ -114,22 +115,79 @@ Column {
             }
             return 0
         }
+        // 当前页和相邻页共用一个偏移量，不同周数的月份同时过渡高度。
+        property real offset: 0
+        readonly property int direction: offset === 0 ? 0 : offset < 0 ? 1 : -1
+        readonly property var preview: direction ? panel.home.adjacentDays(direction) : []
+        readonly property bool paging: pageDrag.active || slide.running || waiting
+        property bool waiting: false
         height: rowHeight + travel * progress
+                + (preview.length - visibleDays.length) / 7 * rowHeight * Math.abs(offset) / width
+
+        function slideTo(step: int) {
+            if (panel.home.busy || handleDrag.tracking || (progress > 0 && progress < 1))
+                step = 0
+            slide.to = -step * width
+            slide.start()
+        }
 
         DragHandler {
+            id: pageDrag
             target: null
             yAxis.enabled: false
-            property real distance: 0
-            onTranslationChanged: if (active) distance = activeTranslation.x
-            onActiveChanged: {
+            enabled: !slide.running && !calendar.waiting && !handleDrag.tracking
+                     && (calendar.progress === 0 || calendar.progress === 1)
+            onTranslationChanged: {
                 if (active)
-                    distance = 0
-                else if (Math.abs(distance) > 44)
-                    panel.home.shift(distance > 0 ? -1 : 1)
+                    calendar.offset = Math.max(-calendar.width, Math.min(calendar.width, activeTranslation.x))
+            }
+            onActiveChanged: {
+                if (!active)
+                    calendar.slideTo(Math.abs(calendar.offset) > 44 ? calendar.direction : 0)
             }
         }
+        NumberAnimation {
+            id: slide
+            target: calendar
+            property: "offset"
+            duration: 230
+            easing.type: Easing.OutCubic
+            onFinished: {
+                if (calendar.direction === 0)
+                    return
+                // 等新页的数据就绪后再复位，避免旧页闪回。
+                panel.home.shift(calendar.direction)
+                calendar.waiting = panel.home.busy
+                if (!calendar.waiting)
+                    calendar.offset = 0
+            }
+        }
+        Connections {
+            target: panel.home
+            function onBusyChanged() {
+                if (calendar.waiting && !panel.home.busy) {
+                    calendar.offset = 0
+                    calendar.waiting = false
+                }
+            }
+        }
+        DatePage {
+            x: calendar.offset
+            dates: calendar.visibleDays
+        }
+        DatePage {
+            x: calendar.offset + calendar.direction * calendar.width
+            dates: calendar.preview
+        }
+    }
+
+    component DatePage: Item {
+        id: page
+        required property var dates
+        width: calendar.width
+        height: calendar.height
         Repeater {
-            model: calendar.visibleDays
+            model: page.dates
             AbstractButton {
                 id: cell
                 required property int index
@@ -140,7 +198,7 @@ Column {
                 x: (index % 7) * width
                 y: (week - calendar.selectedWeek * (1 - calendar.progress)) * height
                 opacity: week === calendar.selectedWeek ? 1 : Math.min(1, calendar.progress * 1.5)
-                enabled: !handleDrag.tracking && (panel.home.expanded || calendar.progress === 0)
+                enabled: !calendar.paging && !handleDrag.tracking && (panel.home.expanded || calendar.progress === 0)
                 Accessible.name: modelData.label + (modelData.marked ? qsTr("，有打卡") : "")
                 Accessible.checked: modelData.selected
                 onClicked: panel.home.selectDay(index)
@@ -175,6 +233,7 @@ Column {
         }
     }
     AbstractButton {
+        enabled: !calendar.paging
         width: parent.width
         height: 24
         onClicked: panel.home.toggleMonth()

@@ -85,19 +85,19 @@ QString HomeViewModel::dayLabel() const
     return isToday() ? tr("今日") : m_selected.toString(tr("M月d日"));
 }
 
-QVariantList HomeViewModel::calendarDays(bool expanded) const
+QVariantList HomeViewModel::calendarDays(QDate selected, bool expanded) const
 {
     QSet<QString> marks;
     for (const auto &day : m_snapshot.markedDays)
         marks.insert(QString::fromStdString(day));
     QVariantList result;
-    const auto first = gridStart(m_selected, expanded);
-    const int count = gridSize(m_selected, expanded);
+    const auto first = gridStart(selected, expanded);
+    const int count = gridSize(selected, expanded);
     for (int i = 0; i < count; ++i) {
         const auto day = first.addDays(i);
         result.append(QVariantMap{{"number", day.day()}, {"label", day.toString(Qt::ISODate)},
-            {"selected", day == m_selected}, {"today", day == m_today},
-            {"outside", expanded && day.month() != m_selected.month()},
+            {"selected", day == selected}, {"today", day == m_today},
+            {"outside", expanded && day.month() != selected.month()},
             {"marked", marks.contains(day.toString(Qt::ISODate))}});
     }
     return result;
@@ -110,12 +110,23 @@ void HomeViewModel::selectDay(int index)
     load(gridStart(m_selected, m_expanded).addDays(index));
 }
 
-void HomeViewModel::shift(int direction)
+QDate HomeViewModel::adjacentDate(int direction) const
 {
     if (direction != -1 && direction != 1)
-        return;
+        return {};
     const auto next = m_expanded ? m_selected.addMonths(direction) : m_selected.addDays(7 * direction);
-    load(next);
+    return next.year() >= 1 && next.year() <= 9999 ? next : QDate{};
+}
+
+QVariantList HomeViewModel::adjacentDays(int direction) const
+{
+    const auto next = adjacentDate(direction);
+    return next.isValid() ? calendarDays(next, m_expanded) : QVariantList{};
+}
+
+void HomeViewModel::shift(int direction)
+{
+    load(adjacentDate(direction));
 }
 
 void HomeViewModel::toggleMonth()
@@ -185,11 +196,13 @@ void HomeViewModel::load(QDate date, daily::Request request)
     if (m_busy || !date.isValid() || date.year() < 1 || date.year() > 9999)
         return;
     clearError();
-    // 周历也读取整个月历的打卡标记，拖动时无需等待数据库。
-    const auto first = gridStart(date, true);
+    // 连同前后月历的打卡标记一起读取，拖动预览无需再查数据库。
+    const auto previous = std::max(date.addMonths(-1), QDate(1, 1, 1));
+    const auto next = std::min(date.addMonths(1), QDate(9999, 12, 31));
+    const auto last = gridStart(next, true).addDays(gridSize(next, true) - 1);
     request.day = iso(date);
-    request.first = iso(first);
-    request.last = iso(std::min(first.addDays(gridSize(date, true) - 1), QDate(9999, 12, 31)));
+    request.first = iso(gridStart(previous, true));
+    request.last = iso(std::min(last, QDate(9999, 12, 31)));
     m_busy = true;
     emit busyChanged();
 

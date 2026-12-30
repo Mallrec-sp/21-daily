@@ -38,8 +38,8 @@ public:
     int completed() const;
     QString monthLabel() const;
     QString dayLabel() const;
-    QVariantList days() const { return calendarDays(m_expanded); }
-    QVariantList monthDays() const { return calendarDays(true); }
+    QVariantList days() const { return calendarDays(m_selected, m_expanded); }
+    QVariantList monthDays() const { return calendarDays(m_selected, true); }
     bool expanded() const { return m_expanded; }
     bool isToday() const { return m_selected == m_today; }
     bool isFuture() const { return m_selected > m_today; }
@@ -49,6 +49,7 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void selectDay(int index);
     Q_INVOKABLE void goToday();
+    Q_INVOKABLE QVariantList adjacentDays(int direction) const;
     Q_INVOKABLE void shift(int direction);
     Q_INVOKABLE void toggleMonth();
     Q_INVOKABLE void createHabit(const QString &name, int icon);
@@ -62,7 +63,8 @@ signals:
     void created();
 
 private:
-    QVariantList calendarDays(bool expanded) const;
+    QDate adjacentDate(int direction) const;
+    QVariantList calendarDays(QDate selected, bool expanded) const;
     void load(QDate date, daily::Request request = {});
     void apply(daily::Snapshot snapshot);
     void errorMessage(daily::Failure failure);
