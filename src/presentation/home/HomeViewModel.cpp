@@ -226,14 +226,15 @@ void HomeViewModel::load(QDate date, daily::Request request)
         } catch (...) {
             error = daily::Failure::Storage;
         }
-        QMetaObject::invokeMethod(this, [this, date, today, error,
+        const bool toggling = request.action == daily::Request::Check || request.action == daily::Request::Undo;
+        QMetaObject::invokeMethod(this, [this, date, today, error, toggledId = toggling ? request.id : 0,
                 creating = request.action == daily::Request::Create, result = std::move(result)]() mutable {
             if (error) {
                 errorMessage(*error);
             } else {
                 m_today = today;
                 m_selected = date;
-                apply(std::move(result));
+                apply(std::move(result), toggledId);
                 emit changed();
             }
             m_busy = false;
@@ -246,10 +247,26 @@ void HomeViewModel::load(QDate date, daily::Request request)
     });
 }
 
-void HomeViewModel::apply(daily::Snapshot snapshot)
+void HomeViewModel::apply(daily::Snapshot snapshot, daily::HabitId toggledId)
 {
-    const auto &old = m_snapshot.habits;
+    auto &old = m_snapshot.habits;
     const auto &next = snapshot.habits;
+    // 保留同一个卡片实例，交给 QML 从原位置滑到新位置。写入失败不会触发移动。
+    if (toggledId && old.size() == next.size()) {
+        const auto source = std::ranges::find(old, toggledId, &daily::Habit::id);
+        const auto target = std::ranges::find(next, toggledId, &daily::Habit::id);
+        const int from = int(source - old.begin());
+        const int to = int(target - next.begin());
+        if (source != old.end() && target != next.end() && from != to) {
+            // Qt 的目标行以移动前的列表为准。
+            beginMoveRows({}, from, from, {}, to > from ? to + 1 : to);
+            if (from < to)
+                std::rotate(source, source + 1, old.begin() + to + 1);
+            else
+                std::rotate(old.begin() + to, source, source + 1);
+            endMoveRows();
+        }
+    }
     const auto sameId = [](const auto &a, const auto &b) { return a.id == b.id; };
     if (!std::equal(old.begin(), old.end(), next.begin(), next.end(), sameId)) {
         beginResetModel();

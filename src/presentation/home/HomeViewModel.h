@@ -67,7 +67,7 @@ private:
     QDate adjacentDate(int direction) const;
     QVariantList calendarDays(QDate selected, bool expanded) const;
     void load(QDate date, daily::Request request = {});
-    void apply(daily::Snapshot snapshot);
+    void apply(daily::Snapshot snapshot, daily::HabitId toggledId);
     void errorMessage(daily::Failure failure);
     Runner m_run;
     Clock m_clock;

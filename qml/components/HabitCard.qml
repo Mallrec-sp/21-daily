@@ -19,7 +19,37 @@ Item {
 
     height: Math.max(86, name.implicitHeight + 54)
     enabled: home.isToday && !home.busy
-    clip: true
+    clip: offset > 0
+    // 列表负责纵向补位，正在移动的卡片单独浮起，落位后再收回阴影。
+    property real lift: 0
+    z: lifting.running ? 1 : 0
+    scale: 1 - 0.025 * lift
+    function liftForMove(rise, slide) {
+        riseAnimation.duration = rise
+        travelPause.duration = slide - 55
+        lifting.restart()
+    }
+    SequentialAnimation {
+        id: lifting
+        NumberAnimation {
+            id: riseAnimation
+            target: card
+            property: "lift"
+            to: 1
+            easing.type: Easing.OutQuad
+        }
+        PauseAnimation { id: travelPause }
+        NumberAnimation { target: card; property: "lift"; to: 0; duration: 155; easing.type: Easing.OutCubic }
+    }
+    Rectangle {
+        visible: card.lift > 0
+        y: 5 * card.lift
+        width: face.width
+        height: face.height
+        radius: 20
+        color: "#163F32"
+        opacity: 0.12 * card.lift
+    }
     readonly property real travel: 96
     property real offset: drag.active ? Math.max(0, Math.min(travel, drag.startOffset - drag.distance))
                                       : opened ? travel : 0
@@ -95,9 +125,9 @@ Item {
                 card.home.toggleHabit(card.index)
         }
         background: Rectangle {
-            color: face.down ? "#EAF3EC" : "#FFFFFF"
+            color: face.down ? "#EAF3EC" : Qt.tint("#FFFFFF", Qt.rgba(0.62, 0.87, 0.71, 0.32 * card.lift))
             radius: 20
-            border.color: card.done ? "#D7EADC" : "#E6EEE6"
+            border.color: Qt.tint(card.done ? "#D7EADC" : "#E6EEE6", Qt.rgba(0.2, 0.6, 0.42, 0.6 * card.lift))
         }
         Rectangle {
             id: tile
@@ -143,6 +173,10 @@ Item {
             width: 78
             height: 38
             radius: 19
+            scale: face.down && !card.done ? 0.92 : 1
+            Behavior on scale {
+                NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+            }
             opacity: Math.max(0, 1 - card.offset / 26)
             color: card.done ? "#DCF1DF" : card.home.isToday ? "#165748" : "#EFF2EF"
             Text {

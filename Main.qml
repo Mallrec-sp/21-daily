@@ -207,11 +207,34 @@ ApplicationWindow {
                     width: parent.width
                     spacing: 10
                     property var openId: 0
+                    property int slideDuration: 320
+                    readonly property int liftDuration: 110
+                    enabled: !slide.running
+                    move: Transition {
+                        id: slide
+                        SequentialAnimation {
+                            PauseAnimation { duration: habitList.liftDuration }
+                            NumberAnimation {
+                                properties: "y"
+                                duration: habitList.slideDuration
+                                easing.type: Easing.InOutSine
+                            }
+                        }
+                    }
                     Connections {
                         target: window.home
                         function onChanged() { habitList.openId = 0 }
+                        function onRowsAboutToBeMoved(source, first, last, destination, row) {
+                            const card = cards.itemAt(first)
+                            if (!card)
+                                return
+                            const distance = row > first ? row - first - 1 : first - row
+                            habitList.slideDuration = 290 + 35 * Math.min(distance, 5)
+                            card.liftForMove(habitList.liftDuration, habitList.slideDuration)
+                        }
                     }
                     Repeater {
+                        id: cards
                         model: window.home
                         HabitCard {
                             id: habit

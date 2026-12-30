@@ -95,13 +95,15 @@ public:
     {
         Snapshot result;
         const auto date = QString::fromStdString(day);
-        auto q = query("SELECT h.id,h.name,h.icon,COUNT(c.day),MAX(c.day)=? "
+        // 当天未打卡的排序值为 NULL，按创建顺序排在前面。撤销后再次打卡会插入新记录。
+        auto q = query("SELECT h.id,h.name,h.icon,COUNT(c.day),"
+                       "MAX(CASE WHEN c.day=? THEN c.rowid END) AS check_order "
                        "FROM habits h LEFT JOIN check_ins c ON c.habit_id=h.id AND c.day<=? "
                        "WHERE h.created_day<=? AND (h.removed_day IS NULL OR h.removed_day>?) "
-                       "GROUP BY h.id ORDER BY h.id", {date, date, date, date});
+                       "GROUP BY h.id ORDER BY check_order,h.id", {date, date, date, date});
         while (q.next()) {
             result.habits.push_back({q.value(0).toLongLong(), q.value(1).toString().toStdString(),
-                                     q.value(2).toInt(), q.value(3).toInt(), q.value(4).toBool()});
+                                     q.value(2).toInt(), q.value(3).toInt(), !q.isNull(4)});
         }
         if (q.lastError().isValid())
             throw Failure::Storage;

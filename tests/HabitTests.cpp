@@ -1,6 +1,8 @@
 // Author: Mallrec
 #include "infrastructure/repository/SqliteHabitRepository.h"
 #include "presentation/home/HomeViewModel.h"
+#include <QAbstractItemModelTester>
+#include <QSignalSpy>
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QTemporaryDir>
@@ -111,8 +113,9 @@ private slots:
         QTRY_VERIFY(!model.busy());
         QVERIFY(model.error().isEmpty());
         QCOMPARE(model.completed(), 1);
-        QCOMPARE(model.data(model.index(0), HomeViewModel::TotalDays).toInt(), 2);
-        model.removeHabit(model.data(model.index(0), HomeViewModel::Id).toLongLong());
+        QCOMPARE(model.data(model.index(1), HomeViewModel::Name).toString(), "阅读");
+        QCOMPARE(model.data(model.index(1), HomeViewModel::TotalDays).toInt(), 2);
+        model.removeHabit(model.data(model.index(1), HomeViewModel::Id).toLongLong());
         QTRY_VERIFY(!model.busy());
         QVERIFY(model.error().isEmpty());
         QCOMPARE(model.rowCount(), 1);
@@ -133,6 +136,91 @@ private slots:
         QTRY_VERIFY(!model.busy());
         QVERIFY(!model.error().isEmpty());
         QCOMPARE(model.rowCount(), 2);
+    }
+
+    void checkInMovesToEndAndUndoRestoresOrder()
+    {
+        QTemporaryDir dir;
+        const auto path = dir.filePath("order.sqlite");
+        const QDate today(2026, 12, 30);
+        HomeViewModel model([&](const Request &r) {
+            return runTransaction(path, r, iso(today));
+        }, [today] { return today; });
+        QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        QTRY_VERIFY(!model.busy());
+        for (const auto &name : {"A", "B", "C", "D"}) {
+            model.createHabit(name, 0);
+            QTRY_VERIFY(!model.busy());
+        }
+        const auto order = [&] {
+            QString names;
+            for (int i = 0; i < model.rowCount(); ++i)
+                names += model.index(i).data(HomeViewModel::Name).toString();
+            return names;
+        };
+        QSignalSpy moves(&model, &QAbstractItemModel::rowsMoved);
+        QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
+        QPersistentModelIndex b(model.index(1));
+        model.toggleHabit(1);
+        QTRY_VERIFY(!model.busy());
+        QCOMPARE(order(), "ACDB");
+        QCOMPARE(b.row(), 3);
+        QVERIFY(b.data(HomeViewModel::Checked).toBool());
+        model.toggleHabit(0);
+        QTRY_VERIFY(!model.busy());
+        QCOMPARE(order(), "CDBA");
+        QCOMPARE(b.row(), 2);
+        model.toggleHabit(b.row());
+        QTRY_VERIFY(!model.busy());
+        QCOMPARE(order(), "BCDA");
+        QCOMPARE(b.row(), 0);
+        QCOMPARE(b.data(HomeViewModel::TotalDays).toInt(), 0);
+        model.toggleHabit(0);
+        QTRY_VERIFY(!model.busy());
+        QCOMPARE(order(), "CDAB");
+        QCOMPARE(moves.size(), 4);
+        QCOMPARE(resets.size(), 0);
+
+        model.createHabit("E", 1);
+        QTRY_VERIFY(!model.busy());
+        QCOMPARE(order(), "CDEAB");
+        model.shift(1);
+        QTRY_VERIFY(!model.busy());
+        QCOMPARE(order(), "ABCDE");
+        model.goToday();
+        QTRY_VERIFY(!model.busy());
+        QCOMPARE(order(), "CDEAB");
+        QCOMPARE(model.completed(), 2);
+    }
+
+    void lastRowAndFailedCheckDoNotMove()
+    {
+        QTemporaryDir dir;
+        const auto path = dir.filePath("last.sqlite");
+        const QDate today(2026, 12, 30);
+        HomeViewModel model([&](const Request &r) {
+            if (r.action == Request::Check && r.id == 1)
+                throw Failure::Storage;
+            return runTransaction(path, r, iso(today));
+        }, [today] { return today; });
+        QTRY_VERIFY(!model.busy());
+        model.createHabit("A", 0);
+        QTRY_VERIFY(!model.busy());
+        model.createHabit("B", 1);
+        QTRY_VERIFY(!model.busy());
+        QSignalSpy moves(&model, &QAbstractItemModel::rowsMoved);
+        QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
+        model.toggleHabit(1);
+        QTRY_VERIFY(!model.busy());
+        QVERIFY(model.index(1).data(HomeViewModel::Checked).toBool());
+        model.toggleHabit(0);
+        QTRY_VERIFY(!model.busy());
+        QVERIFY(!model.error().isEmpty());
+        QCOMPARE(model.completed(), 1);
+        QCOMPARE(model.index(0).data(HomeViewModel::Name).toString(), "A");
+        QVERIFY(!model.index(0).data(HomeViewModel::Checked).toBool());
+        QCOMPARE(moves.size(), 0);
+        QCOMPARE(resets.size(), 0);
     }
 
     void calendarAndMidnight()
