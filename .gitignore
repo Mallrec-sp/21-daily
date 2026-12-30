@@ -1,0 +1,8 @@
+# Author: Mallrec
+/build*/
+/cmake-build-*/
+/.qtcreator/
+/.idea/
+*.user
+*.user.*
+CMakeUserPresets.json
