@@ -29,8 +29,7 @@ Column {
             Chevron {
                 x: caption.width + 11
                 anchors.verticalCenter: parent.verticalCenter
-                rotation: panel.home.expanded ? 180 : 0
-                Behavior on rotation { NumberAnimation { duration: 160 } }
+                rotation: 180 * calendar.progress
             }
         }
         Row {
@@ -92,8 +91,30 @@ Column {
             }
         }
     }
-    Grid {
-        columns: 7
+    Item {
+        id: calendar
+        width: parent.width
+        clip: true
+        readonly property int rowHeight: 44
+        property real progress: panel.home.expanded ? 1 : 0
+        Behavior on progress {
+            NumberAnimation { duration: 280; easing.type: Easing.InOutCubic }
+        }
+
+        // 收起时模型已切到周历，保留整月直到选中周滑回首行。
+        readonly property var days: panel.home.days
+        property var monthDays: []
+        onDaysChanged: if (days.length > 7) monthDays = days
+        readonly property var visibleDays: progress > 0 ? monthDays : days
+        readonly property int selectedWeek: {
+            for (let i = 0; i < visibleDays.length; ++i) {
+                if (visibleDays[i].selected)
+                    return Math.floor(i / 7)
+            }
+            return 0
+        }
+        height: rowHeight * (1 + (visibleDays.length / 7 - 1) * progress)
+
         DragHandler {
             target: null
             yAxis.enabled: false
@@ -106,15 +127,19 @@ Column {
                     panel.home.shift(distance > 0 ? -1 : 1)
             }
         }
-        width: parent.width
         Repeater {
-            model: panel.home.days
+            model: calendar.visibleDays
             AbstractButton {
                 id: cell
                 required property int index
                 required property var modelData
+                readonly property int week: Math.floor(index / 7)
                 width: panel.width / 7
-                height: 44
+                height: calendar.rowHeight
+                x: (index % 7) * width
+                y: (week - calendar.selectedWeek * (1 - calendar.progress)) * height
+                opacity: week === calendar.selectedWeek ? 1 : Math.min(1, calendar.progress * 1.5)
+                enabled: panel.home.expanded || calendar.progress === 0
                 Accessible.name: modelData.label + (modelData.marked ? qsTr("，有打卡") : "")
                 Accessible.checked: modelData.selected
                 onClicked: panel.home.selectDay(index)
